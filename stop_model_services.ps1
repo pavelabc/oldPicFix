@@ -4,6 +4,7 @@ $services = @(
     @{ Name = "SmolVLM album classifier"; Port = 5000 },
     @{ Name = "GFPGAN face restore"; Port = 5001 },
     @{ Name = "LaMa inpaint"; Port = 5002 },
+    @{ Name = "DDColor photo colorization"; Port = 5003 },
     @{ Name = "Real-ESRGAN super resolution"; Port = 8000 }
 )
 

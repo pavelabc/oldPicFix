@@ -291,4 +291,4 @@ if __name__ == "__main__":
 
     log = logging.getLogger("werkzeug")
     log.setLevel(logging.ERROR)
-    app.run(host="0.0.0.0", port=5002, debug=False)
+    app.run(host=os.getenv("INPAINT_HOST", "127.0.0.1"), port=5002, debug=False)

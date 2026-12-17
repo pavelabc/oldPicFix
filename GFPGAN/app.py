@@ -12,7 +12,7 @@ app = Flask(__name__)
 # ========== 固定配置 (沿用原脚本默认值) ==========
 OUTPUT_ROOT = 'results'
 MODEL_VERSION = '1.3'
-UPSCALE = 2
+UPSCALE = 1
 BG_UPSAMPLER = 'realesrgan'
 BG_TILE = 400
 WEIGHT = 0.5
@@ -167,4 +167,4 @@ if __name__ == '__main__':
     log.setLevel(logging.ERROR)
 
     load_model()
-    app.run(host='0.0.0.0', port=5001, debug=False) # 注意端口改成 5001 了，避免和之前的 VLM 服务冲突
+    app.run(host=os.getenv('GFPGAN_HOST', '127.0.0.1'), port=5001, debug=False)

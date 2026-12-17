@@ -71,10 +71,10 @@ ai:
   esrgan:
     base-url: http://127.0.0.1:8000
     enhance-path: /enhance
-    model-name: RealESRGAN_x4plus
-    outscale: 4
+    model-name: RealESRGAN_x2plus
+    outscale: 2
     denoise-strength: 0.5
-    tile: 0
+    tile: 256
     tile-pad: 10
     pre-pad: 0
     fp32: false
@@ -92,6 +92,8 @@ ai:
     # auto: 有 LaMa 配置时优先深度补全，否则 OpenCV/PIL 兜底；lama: 强制 LaMa；opencv: 强制传统修复
     model: auto
     prompt: old damaged photo restoration, realistic texture, natural details
+  ddcolor:
+    base-url: ${DDCOLOR_BASE_URL:http://127.0.0.1:5003}
   classifier:
     base-url: http://127.0.0.1:5000
     generate-path: /generate

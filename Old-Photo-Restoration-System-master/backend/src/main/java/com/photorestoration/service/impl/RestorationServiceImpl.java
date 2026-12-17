@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 照片修复服务实现
@@ -52,6 +53,8 @@ public class RestorationServiceImpl implements RestorationService {
     private final RestorationRecordRepository restorationRecordRepository;
     private final RestorationTaskRepository restorationTaskRepository;
     private final NotificationService notificationService;
+
+    private static final ReentrantLock COLORIZATION_LOCK = new ReentrantLock();
 
     @Autowired(required = false)
     private CacheManager cacheManager;
@@ -115,6 +118,9 @@ public class RestorationServiceImpl implements RestorationService {
 
     @Value("${ai.inpaint.prompt:old damaged photo restoration, realistic texture, natural details}")
     private String inpaintPrompt;
+
+    @Value("${ai.ddcolor.base-url:http://127.0.0.1:5003}")
+    private String ddcolorBaseUrl;
 
     @Override
     @CacheEvict(value = "restorationRecords", allEntries = true)
@@ -297,6 +303,13 @@ public class RestorationServiceImpl implements RestorationService {
                         Thread.currentThread().interrupt();
                     }
                 });
+            } else {
+                restorationRecordRepository.findByRestorationId(task.getRestorationId()).ifPresent(record -> {
+                    record.setStatus(3);
+                    record.setErrorMessage(e.getMessage());
+                    record.setUpdateTime(LocalDateTime.now());
+                    restorationRecordRepository.save(record);
+                });
             }
         }
     }
@@ -315,6 +328,10 @@ public class RestorationServiceImpl implements RestorationService {
 
         if (isInpaintMode(mode)) {
             return callInpaintService(current.absolutePath, record.getMaskAbsolutePath(), "划痕/缺损修复");
+        }
+
+        if ("colorize".equals(mode)) {
+            return callColorizationService(current.absolutePath);
         }
 
         if (isAutoMode(mode) || isComprehensiveMode(mode)) {
@@ -337,10 +354,41 @@ public class RestorationServiceImpl implements RestorationService {
             return current;
         }
 
-        log.warn("未知修复模式 {}，使用综合修复链路", record.getRestorationMode());
-        current = callInpaintService(current.absolutePath, record.getMaskAbsolutePath(), "划痕/缺损修复");
-        current = callSuperResolutionService(current.absolutePath, "综合修复");
-        return current;
+        throw new IllegalArgumentException("Unsupported restoration mode: " + record.getRestorationMode());
+    }
+
+    private RestorationOutput callColorizationService(String imagePath) {
+        if (imagePath == null || imagePath.trim().isEmpty()) {
+            throw new RuntimeException("No absolute image path available for colorization");
+        }
+
+        COLORIZATION_LOCK.lock();
+        try {
+            String endpoint = trimTrailingSlash(ddcolorBaseUrl) + "/colorize";
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            Map<String, Object> body = new HashMap<>();
+            body.put("image_path", imagePath);
+
+            org.springframework.http.client.SimpleClientHttpRequestFactory factory =
+                    new org.springframework.http.client.SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(5000);
+            factory.setReadTimeout(1200000);
+            RestTemplate restTemplate = new RestTemplate(factory);
+            ResponseEntity<Map> response = restTemplate.postForEntity(
+                    endpoint, new HttpEntity<>(body, headers), Map.class);
+            Map resp = response.getBody();
+            if (resp == null || !"success".equals(resp.get("status")) || resp.get("result_path") == null) {
+                throw new RuntimeException("DDColor service response missing result_path");
+            }
+
+            String resultPath = String.valueOf(resp.get("result_path")).replace("\\", "/");
+            RestorationOutput output = RestorationOutput.fromPath(resultPath, "黑白照片上色", null);
+            log.info("DDColor 上色完成，result_path={}", resultPath);
+            return output;
+        } finally {
+            COLORIZATION_LOCK.unlock();
+        }
     }
 
     private boolean isSuperResolutionMode(String mode) {
@@ -584,16 +632,16 @@ public class RestorationServiceImpl implements RestorationService {
         private String accessUrl;
         private String absolutePath;
         private String damageType;
-        private float qualityScore;
+        private Float qualityScore;
 
-        private RestorationOutput(String accessUrl, String absolutePath, String damageType, float qualityScore) {
+        private RestorationOutput(String accessUrl, String absolutePath, String damageType, Float qualityScore) {
             this.accessUrl = accessUrl;
             this.absolutePath = absolutePath;
             this.damageType = damageType;
             this.qualityScore = qualityScore;
         }
 
-        private static RestorationOutput fromPath(String absolutePath, String damageType, float qualityScore) {
+        private static RestorationOutput fromPath(String absolutePath, String damageType, Float qualityScore) {
             if (absolutePath == null || absolutePath.trim().isEmpty()) {
                 throw new RuntimeException("No absolute image path available");
             }

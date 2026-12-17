@@ -197,6 +197,14 @@ SmolVLM-Cap-0.6B/
 
 目录内应包含模型配置、处理器配置、分词器和权重文件。不要只下载单个权重文件。
 
+### DDColor 黑白照片上色
+
+在 Windows 上运行 `./setup_ddcolor.ps1`，准备经过验证的上游源码与 DDColor Tiny 权重。脚本使用 `.venv_models`，也可通过 `DDCOLOR_PYTHON` 指定 Python；缺少依赖时参考 `requirements_ddcolor.txt`。不需要安装 DDColor 的训练依赖或替换现有 BasicSR。
+
+`ddcolor_service.py` 在 `127.0.0.1:5003` 提供 `/health` 和 `/colorize`。使用 CPU、4 个推理线程及串行模型调用。权重约 220 MB，首次下载后在本地重复使用，并校验官方 SHA-256。可运行 `start_ddcolor_service.bat` 单独启动，或使用现有模型启动脚本。
+
+在照片修复页选择“黑白照片上色”，上传的原图会保留，彩色结果可对比、下载和保存相册。颜色由模型推测，不代表照片的真实历史颜色。
+
 ## 数据库初始化
 
 1. 启动 MySQL。
@@ -310,6 +318,7 @@ python vlm_server.py
 | 5000 | SmolVLM | 相册智能分类 |
 | 5001 | GFPGAN | 人脸清晰化 |
 | 5002 | LaMa | 划痕和缺损补全 |
+| 5003 | DDColor Tiny | 黑白照片上色 |
 | 8000 | Real-ESRGAN | 超分辨率增强 |
 
 关闭 Windows 模型服务：

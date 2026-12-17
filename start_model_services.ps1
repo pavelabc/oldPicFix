@@ -5,11 +5,16 @@ $DefaultPython = Join-Path $Root ".venv_models\Scripts\python.exe"
 $ModelPython = if ($env:MODEL_PYTHON) { $env:MODEL_PYTHON } else { $DefaultPython }
 $LamaPython = if ($env:LAMA_PYTHON) { $env:LAMA_PYTHON } else { $ModelPython }
 $SmolVlmPython = if ($env:SMOLVLM_PYTHON) { $env:SMOLVLM_PYTHON } else { $ModelPython }
+$DdcolorPython = if ($env:DDCOLOR_PYTHON) { $env:DDCOLOR_PYTHON } else { $ModelPython }
 
-foreach ($python in @($ModelPython, $LamaPython, $SmolVlmPython) | Select-Object -Unique) {
+foreach ($python in @($ModelPython, $LamaPython, $SmolVlmPython, $DdcolorPython) | Select-Object -Unique) {
     if (-not (Test-Path $python)) {
         throw "Python interpreter not found: $python. Create .venv_models or set MODEL_PYTHON/LAMA_PYTHON/SMOLVLM_PYTHON."
     }
+}
+
+if (-not (Test-Path (Join-Path $Root "ddcolor_upstream/ddcolor"))) {
+    throw "DDColor source not found. Restore the ddcolor_upstream checkout first."
 }
 
 function Test-PortListening {
@@ -86,6 +91,19 @@ Start-ModelProcess `
     -WorkingDirectory (Join-Path $Root "Real-ESRGAN") `
     -LogName "realesrgan_service"
 
+# DDColor Tiny loads on CPU and colorizes black-and-white photos locally.
+if (-not $env:HTTPS_PROXY -and -not $env:https_proxy) {
+    $systemProxy = [System.Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]'https://hf-mirror.com/')
+    if ($systemProxy.Host -ne 'hf-mirror.com') { $env:HTTPS_PROXY = $systemProxy.AbsoluteUri }
+}
+Start-ModelProcess `
+    -Name "DDColor photo colorization" `
+    -Port 5003 `
+    -Exe $DdcolorPython `
+    -Arguments @("ddcolor_service.py") `
+    -WorkingDirectory $Root `
+    -LogName "ddcolor_service"
+
 # SmolVLM is used for album classification, not restoration. It is optional.
 if (Test-Path (Join-Path $Root "vlm_server.py")) {
     Start-ModelProcess `
@@ -98,4 +116,4 @@ if (Test-Path (Join-Path $Root "vlm_server.py")) {
 }
 
 Write-Host "Model service startup commands completed." -ForegroundColor Green
-Write-Host "Check ports with: netstat -ano | findstr `"5000 5001 5002 8000`""
+Write-Host "Check ports with: netstat -ano | findstr `"5000 5001 5002 5003 8000`""

@@ -54,9 +54,13 @@
                   <el-radio label="inpaint">缺损补全</el-radio>
                   <el-radio label="sr">超分增强</el-radio>
                   <el-radio label="face">人脸清晰化</el-radio>
+                  <el-radio label="colorize">黑白照片上色</el-radio>
                 </el-radio-group>
               </el-form-item>
-              <el-form-item label="破损标记">
+              <el-form-item v-if="restorationMode === 'colorize'">
+                <span class="mask-tip">为黑白照片生成彩色版本，保留原图。颜色由 AI 推测，可能与实际颜色不同。</span>
+              </el-form-item>
+              <el-form-item v-if="restorationMode !== 'colorize'" label="破损标记">
                 <div class="mask-controls">
                   <el-switch v-model="maskEnabled" active-text="手动涂抹" inactive-text="不使用" @change="syncMaskCanvas" />
                   <el-slider v-model="brushSize" :min="8" :max="80" :step="2" :disabled="!maskEnabled" />
@@ -66,7 +70,7 @@
               <el-form-item>
                 <el-button type="primary" size="large" :loading="uploading" class="start-button" @click="startBatch">
                   <el-icon v-if="!uploading"><magic-stick /></el-icon>
-                  {{ uploading ? `正在处理 ${currentFileIndex}/${files.length}` : `开始修复 ${files.length} 张照片` }}
+                  {{ uploading ? `正在处理 ${currentFileIndex}/${files.length}` : `开始${restorationMode === 'colorize' ? '上色' : '修复'} ${files.length} 张照片` }}
                 </el-button>
               </el-form-item>
             </el-form>
@@ -74,12 +78,12 @@
         </el-col>
 
         <el-col :xs="24" :md="13">
-          <h3>图片预览与破损标记</h3>
+          <h3>{{ restorationMode === 'colorize' ? '黑白照片预览' : '图片预览与破损标记' }}</h3>
           <div class="preview">
             <div v-if="activeFile" class="mask-editor">
               <img ref="previewImageRef" :src="activeFile.previewUrl" alt="当前照片" @load="loadActiveMask" />
               <canvas
-                v-show="maskEnabled"
+                v-show="maskEnabled && restorationMode !== 'colorize'"
                 ref="maskCanvasRef"
                 @pointerdown="startMaskDraw"
                 @pointermove="drawMask"
@@ -92,7 +96,7 @@
               <span>请选择需要修复的照片</span>
             </div>
           </div>
-          <p v-if="files.length > 1" class="mask-tip">
+          <p v-if="files.length > 1 && restorationMode !== 'colorize'" class="mask-tip">
             可在左侧逐张切换并标记破损区域，每张照片会保存自己的遮罩。
           </p>
         </el-col>
@@ -390,12 +394,12 @@ const startBatch = async () => {
   for (let index = 0; index < files.value.length; index++) {
     currentFileIndex.value = index + 1
     const item = files.value[index]
-    progressTip.value = `正在处理：${item.file.name}`
+    progressTip.value = `正在${restorationMode.value === 'colorize' ? '上色' : '修复'}：${item.file.name}`
     try {
       const formData = new FormData()
       formData.append('file', item.file)
       formData.append('mode', restorationMode.value)
-      const maskBlob = await maskBlobFor(item)
+      const maskBlob = restorationMode.value === 'colorize' ? null : await maskBlobFor(item)
       if (maskBlob) formData.append('mask', maskBlob, `mask_${index + 1}.png`)
 
       const uploadResponse = await axios.post('/restoration/upload', formData, {

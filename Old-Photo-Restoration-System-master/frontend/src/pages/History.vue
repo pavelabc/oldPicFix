@@ -40,7 +40,7 @@
         </el-table-column>
         <el-table-column label="修复模式" width="100">
           <template #default="{ row }">
-            {{ row.restorationMode === 'auto' ? '自动' : '手动' }}
+            {{ getRestorationModeText(row.restorationMode) }}
           </template>
         </el-table-column>
         <el-table-column label="状态" width="100">
@@ -149,7 +149,7 @@
             {{ selectedRecord.damageType || '综合修复' }}
           </el-descriptions-item>
           <el-descriptions-item label="修复模式">
-            {{ selectedRecord.restorationMode === 'auto' ? '自动模式' : '手动模式' }}
+            {{ getRestorationModeText(selectedRecord.restorationMode) }}
           </el-descriptions-item>
           <el-descriptions-item label="质量评分">
             {{ selectedRecord.qualityScore ? Math.round(selectedRecord.qualityScore * 100) + '分' : '--' }}
@@ -298,6 +298,16 @@ const getStatusType = (status) => {
   const typeMap = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
   return typeMap[status] || 'info'
 }
+
+const getRestorationModeText = (mode) => ({
+  auto: '自动',
+  comprehensive: '综合修复',
+  inpaint: '缺损补全',
+  sr: '超分增强',
+  face: '人脸清晰化',
+  colorize: '黑白照片上色',
+  manual: '手动'
+}[mode] || mode || '自动')
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '--'

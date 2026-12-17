@@ -22,6 +22,10 @@ models/*.pth
 models/*.ckpt
 models/*.safetensors
 SmolVLM-Cap-0.6B/
+ddcolor_upstream/
+colorize_results/
+models/ddcolor-download-chunks/
+models/*.part
 **/weights/
 **/experiments/pretrained_models/
 
